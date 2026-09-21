@@ -1,11 +1,11 @@
 <?php
 // modulus-sync
 // update module/author items of AUFO's Omeka S instance from a CSV file using the REST API
-// v0.4 - © 2026 Christian Morel (boregar) - Apache-2.0 license
+// v0.5 - © 2026 Christian Morel (boregar) - Apache-2.0 license
 
-// ---------------------------------------- validity check
+// ---------------------------------------- initialisation
 
-$version = '0.4';
+$version = '0.5';
 $switches = [];
 $curSwitch = null;
 
@@ -14,11 +14,12 @@ foreach ($argv as $arg) {
   if (substr($arg, 0, 1) === '-') {
     $curSwitch = substr($arg, 1);
     if ($curSwitch === 'h') {
-      echo "usage: php modulus-sync.php -c <configFile> -d <csvData> -v\n";
+      echo "usage: php modulus-sync.php -c <configFile> -d <csvData> -l<logFile> -v\n";
       echo "options:\n";
-      echo "  -c: set configuration file\n";
-      echo "  -d: set path/URL to CSV data source file\n";
-      echo "  -v: get script version\n";
+      echo "  -c: path to configuration file\n";
+      echo "  -d: path/URL to CSV data source file\n";
+      echo "  -l: path to log file\n";
+      echo "  -v: show script version\n";
       exit;
     }
     elseif ($curSwitch === 'v') {
@@ -31,25 +32,27 @@ foreach ($argv as $arg) {
   }
 }
 
-// check arguments
-$configFile = $switches['c'] ?? null;
-$csvFile = $switches['d'] ?? null;
-if (!$configFile || !$csvFile) {
-  echo "invalid request\n";
-  exit;
-}
+// init log file
+$logFile = $switches['l'] ?? sprintf('./modulus-sync-%s.log', date('Ymd-His'));
+file_put_contents($logFile, sprintf("%s\n", date(DATE_ATOM))) or die("error: could not write to log file \"$logFile\"\n");
 
-// ---------------------------------------- initialisation
-
-// read the configuration file
+// read config file
+$configFile = $switches['c'] ?? './modulus-sync.json';
 $fileContent = file_get_contents($configFile);
 if (!$fileContent) {
-  echo "config file not found\n";
+  echoLog("error: could not read configuration file \"$configFile\"\n");
   exit;
 }
 $config = json_decode($fileContent, true);
 if (!$config) {
-  echo "invalid configuration\n";
+  echoLog("error: invalid configuration file \"$configFile\"\n");
+  exit;
+}
+
+// check CSV source
+$csvFile = $switches['d'] ?? ($config['csv_data'] ?? null);
+if (!$csvFile) {
+  echoLog("error: missing CSV data source file\n");
   exit;
 }
 
@@ -58,6 +61,21 @@ $apiKeys = sprintf('key_identity=%s&key_credential=%s', $config['api_key_identit
 $apiEndpoint = $config['api_endpoint'];
 $modules = [];
 $authors = [];
+
+// ---------------------------------------- function echoLog($msg, $log)
+// ---------------------------------------- write a message to the standard output and to a log file
+// ---------------------------------------- $msg: string to write
+// ---------------------------------------- $logFile: path to log file
+// ---------------------------------------- return: nothing
+
+function echoLog($msg) {
+  global $logFile;
+
+  echo $msg;
+  if ($logFile) {
+    file_put_contents($logFile, $msg, FILE_APPEND);
+  }
+}
 
 // ---------------------------------------- function interop($url, $verb, $payload)
 // ---------------------------------------- send a request to Omeka S' REST API
@@ -101,7 +119,7 @@ function interop($url, $verb, $payload = null) {
   curl_setopt($ch, CURLOPT_URL, $url);
   $result = curl_exec($ch);
   if (curl_errno($ch)) {
-    echo 'Error:' . curl_error($ch) . '\n';
+    echoLog('error:' . curl_error($ch) . '\n');
     curl_close($ch);
     exit;
   }
@@ -219,7 +237,7 @@ function createModule($moduleIdentifier, $row) {
   // case where the author has already been searched (author of a module previously processed)
   if (isset($authors[$authorIdentifier]['o:id'])) {
     $authorId = $authors[$authorIdentifier]['o:id'];
-    echo "-- using author \"$authorIdentifier\" with id $authorId\n";
+    echoLog("-- using author \"$authorIdentifier\" with id $authorId\n");
   }
   // else search for the author in Omeka
   else {
@@ -228,23 +246,23 @@ function createModule($moduleIdentifier, $row) {
     $searchCount = $searchResult ? count($searchResult) : null;
     // if the author was not found, create the author
     if (!$searchCount) {
-      echo "-- creating new author \"$authorIdentifier\"\n";
+      echoLog("-- creating new author \"$authorIdentifier\"\n");
       $authorId = createAuthor($authorIdentifier, $row);
-      echo "-- created new author \"$authorIdentifier\" with id $authorId\n";
+      echoLog("-- created new author \"$authorIdentifier\" with id $authorId\n");
 
     }
     // if the author was found, check for unicity
     elseif ($searchCount === 1) {
       $authorId = $searchResult[0]['o:id'];
       $authors[$authorIdentifier]['o:id'] = $authorId;
-      echo "-- using author \"$authorIdentifier\" with id $authorId\n";
+      echoLog("-- using author \"$authorIdentifier\" with id $authorId\n");
     }
     // if the author has multiple occurences, choose the first
     else {
-      echo "-- warning: multiple match for author \"$authorIdentifier\" ($searchCount items found)\n";
+      echoLog("-- warning: multiple match for author \"$authorIdentifier\" ($searchCount items found)\n");
       $authorId = $searchResult[0]['o:id'];
       $authors[$authorIdentifier]['o:id'] = $authorId;
-      echo "-- using author \"$authorIdentifier\" with id $authorId\n";
+      echoLog("-- using author \"$authorIdentifier\" with id $authorId\n");
     }
   }
 
@@ -305,7 +323,7 @@ function updateModule($moduleIdentifier, $row) {
 // ---------------------------------------- main
 // ---------------------------------------- process the CSV data
 
-echo "\nstart processing data from $csvFile\n";
+echoLog("\nstart processing data from $csvFile\n");
 
 if (($handle = fopen($csvFile, 'r')) !== false) {
   // first line contains column headers
@@ -315,60 +333,63 @@ if (($handle = fopen($csvFile, 'r')) !== false) {
   // for each line, get module and author
   while (($data = fgetcsv($handle, null, ',')) !== false) {
     $iRow++;
-    echo "\nreading line $iRow\n";
+    echoLog("\nreading line $iRow\n");
     $row = array_combine($headers, $data);
     $moduleIdentifier = $row[$config['module_identifier_column']];
 
     // case where the module has already been processed (the list contains duplicates): use the date of last update to decide whether or not to process it again
     if (isset($modules[$moduleIdentifier])) {
-      echo "-- module \"$moduleIdentifier\" already processed\n";
+      echoLog("-- module \"$moduleIdentifier\" already processed\n");
       // compare the dates
       $origin = new DateTimeImmutable($modules[$moduleIdentifier]['lastUpdate']);
       $target = new DateTimeImmutable($row[$config['module_last_update_column']]);
       // continue if the date is earlier
       if ($target < $origin) {
-        echo "-- last update is earlier\n";
+        echoLog("-- last update is earlier\n");
       }
       // process if the date is more recent
       else {
-        echo "-- last update is more recent\n";
+        echoLog("-- last update is more recent\n");
         $modules[$moduleIdentifier]['lastUpdate'] = $row[$config['module_last_update_column']];
         $moduleId = $modules[$moduleIdentifier]['o:id'];
-        echo "-- re-updating module \"$moduleIdentifier\" with id $moduleId\n";
+        echoLog("-- re-updating module \"$moduleIdentifier\" with id $moduleId\n");
         updateModule($moduleIdentifier, $row);
-        echo "-- re-updated module \"$moduleIdentifier\" with id $moduleId\n";
+        echoLog("-- re-updated module \"$moduleIdentifier\" with id $moduleId\n");
       }
     }
 
     // regular case
     else {
-      echo "-- processing module \"$moduleIdentifier\"\n";
+      echoLog("-- processing module \"$moduleIdentifier\"\n");
       $modules[$moduleIdentifier] = ['o:id' => null, 'lastUpdate' => $row[$config['module_last_update_column']]];
       // search for the module in Omeka
       $searchResult = searchItem($config['module_template_id'], $config['module_identifier_term'], $moduleIdentifier);
       $searchCount = $searchResult ? count($searchResult) : null;
       // if the module was not found, create the module
       if (!$searchCount) {
-        echo "-- creating new module \"$moduleIdentifier\"\n";
+        echoLog("-- creating new module \"$moduleIdentifier\"\n");
         $moduleId = createModule($moduleIdentifier, $row);
-        echo "-- created new module \"$moduleIdentifier\" with id $moduleId\n";
+        echoLog("-- created new module \"$moduleIdentifier\" with id $moduleId\n");
       }
       // if the module was found, check for unicity
       elseif ($searchCount === 1) {
         $moduleId = $searchResult[0]['o:id'];
         $modules[$moduleIdentifier]['o:id'] = $moduleId;
         $modules[$moduleIdentifier]['payload'] = $searchResult[0];
-        echo "-- updating module \"$moduleIdentifier\" with id $moduleId\n";
+        echoLog("-- updating module \"$moduleIdentifier\" with id $moduleId\n");
         updateModule($moduleIdentifier, $row);
-        echo "-- updated module \"$moduleIdentifier\" with id $moduleId\n";
+        echoLog("-- updated module \"$moduleIdentifier\" with id $moduleId\n");
       }
       // if the module has multiple occurences, do not process
       else {
-        echo "-- error: multiple match for module \"moduleIdentifier\" ($searchCount items)\n";
+        echoLog("-- error: multiple match for module \"moduleIdentifier\" ($searchCount items)\n");
       }
     }
 
   }
 }
 
-echo "\nend processing data from $csvFile\n";
+echoLog("\nend processing data from $csvFile\n\n");
+if ($logFile) {
+  file_put_contents($logFile, sprintf("%s\n", date(DATE_ATOM)), FILE_APPEND);
+}

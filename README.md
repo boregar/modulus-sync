@@ -6,13 +6,13 @@ The script updates a set of metadata related to modules/authors items via the Om
 
 The script is written in PHP (tested with version 8.3) and runs from the command line.
 
-Current version: v0.4
+Current version: v0.5
 
 This script is still under active development. It is recommended to wait for the v1.0 release before using it on a production environment.
 
 ## Installation
 
-After copying the script file in a directory, create a JSON configuration file.
+After copying the script file in a directory, create a JSON configuration file. The script will try to load **./modulus-sync.json** unless another file path is specified using the **-c** switch.
 
 ## Configuration file
 
@@ -20,6 +20,10 @@ The configuration file is in JSON format. It contains settings describing:
 -	API connection details (endpoint, access keys),
 -	information on Omeka properties for modules and authors, as well as relevant columns from the source file,
 -	Omeka metadata structures for modules and authors.
+
+## Logging
+
+The script writes its activity to the standard output and to the file **./modulus-sync-[Ymd-His].log** unless another file path is specified using the **-l** switch.
 
 ## Usage
 

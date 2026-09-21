@@ -12,18 +12,56 @@ This script is still under active development. It is recommended to wait for the
 
 ## Installation
 
-After copying the script file in a directory, create a JSON configuration file. The script will try to load **./modulus-sync.json** unless another file path is specified using the **-c** switch.
+After copying the script file in a directory, create a JSON configuration file. The script will try to load `./modulus-sync.json` unless another file path is specified using the `-c` switch.
 
 ## Configuration file
 
-The configuration file is in JSON format. It contains settings describing:
+The configuration file is in JSON format and structured as shown below. It contains settings describing:
 -	API connection details (endpoint, access keys),
 -	information on Omeka properties for modules and authors, as well as relevant columns from the source file,
 -	Omeka metadata structures for modules and authors.
 
+Structure of the configuration file:
+```
+{
+  "api_key_identity": "...",
+  "api_key_credential": "...",
+  "api_endpoint": "...",
+  "csv_data": "...",
+  "module_template_id": "...",
+  "author_template_id": "...",
+  "module_identifier_term": "...",
+  "author_identifier_term": "...",
+  "module_identifier_column": "...",
+  "author_identifier_column": "...",
+  "module_last_update_column": "...",
+  "author_payload": {
+    ...
+  },
+  "module_payload": {
+    ...
+  }
+}
+```
+
+The following keys are expected:
+- `api_key_identity`: identity key defined in your Omeka S installation.
+- `api_key_credential`: credential key associated with the identity key.
+- `api_endpoint`: URL of the API endpoint of your Omeka S installation.
+- `csv_data`: URL or path to the CSV data file.
+- `module_template_id`: Omeka Id of the resource template used to create module items.
+- `author_template_id`: Omeka Id of the resource template used to create author items.
+- `module_identifier_term`: RDF term of the property used as unique identifier for the module items.
+- `author_identifier_term`: RDF term of the property used as unique identifier for the author items.
+- `module_identifier_column`: name of the CSV column containing the unique identifier for the module items.
+- `author_identifier_column`: name of the CSV column containing the unique identifier for the author items.
+- `module_last_update_column`: name of the CSV column containing the date when the module was last updated.
+- `module_payload`: structure holding the data for a module item to be sent to the API.
+- `author_payload`: structure holding the data for a author item to be sent to the API.
+
 ## Logging
 
-The script writes its activity to the standard output and to the file **./modulus-sync-[Ymd-His].log** unless another file path is specified using the **-l** switch.
+The script writes its activity to the standard output and to the file `./modulus-sync-[Ymd-His].log` unless another file path is specified using the `-l` switch.
 
 ## Usage
 

@@ -6,9 +6,7 @@ The script updates a set of metadata related to modules/authors items via the Om
 
 The script is written in PHP (tested with version 8.3) and runs from the command line.
 
-Current version: v0.5
-
-This script is still under active development. It is recommended to wait for the v1.0 release before using it on a production environment.
+Current version: v1.0.6
 
 ## Installation
 

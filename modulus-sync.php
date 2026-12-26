@@ -5,7 +5,7 @@
 
 // ---------------------------------------- initialisation
 
-$version = '0.5';
+$version = '1.0.6';
 $switches = [];
 $curSwitch = null;
 
@@ -327,11 +327,11 @@ echoLog("\nstart processing data from $csvFile\n");
 
 if (($handle = fopen($csvFile, 'r')) !== false) {
   // first line contains column headers
-  $headers = fgetcsv($handle, null, ',');
+  $headers = fgetcsv($handle, null, ',', "\"", "");
   $iRow = 0;
 
   // for each line, get module and author
-  while (($data = fgetcsv($handle, null, ',')) !== false) {
+  while (($data = fgetcsv($handle, null, ',', "\"", "")) !== false) {
     $iRow++;
     echoLog("\nreading line $iRow\n");
     $row = array_combine($headers, $data);

@@ -4,7 +4,7 @@ A script used to synchronize AUFO's specific Omeka S instance from a CSV source 
 
 The script updates a set of metadata related to modules/authors items via the Omeka S REST API. The metadata are provided by the CSV file produced by Daniel-KM, which can be downloaded from the page https://daniel-km.github.io/UpgradeToOmekaS/en/omeka_s_modules.html.
 
-The script is written in PHP (tested with version 8.3) and runs from the command line.
+The script is written in PHP and runs from the command line.
 
 Current version: v1.0.6
 
